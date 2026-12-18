@@ -1,0 +1,23 @@
+Metadata-Version: 2.4
+Name: pancancer-aft-radiation
+Version: 0.2.0
+Summary: Bayesian Hierarchical Pan-Cancer AFT Model for Gene x Radiation Interactions (Stan + nutpie)
+Requires-Python: >=3.10
+Requires-Dist: numpy>=1.26
+Requires-Dist: pandas>=2.2
+Requires-Dist: scipy>=1.12
+Requires-Dist: matplotlib>=3.8
+Provides-Extra: analysis
+Requires-Dist: nutpie[stan]>=0.13; extra == "analysis"
+Requires-Dist: arviz>=0.18; extra == "analysis"
+Requires-Dist: xarray>=2024.1; extra == "analysis"
+Requires-Dist: openpyxl>=3.1; extra == "analysis"
+Requires-Dist: pyarrow>=15.0; extra == "analysis"
+Requires-Dist: requests>=2.31; extra == "analysis"
+Requires-Dist: tableone>=0.9; extra == "analysis"
+Requires-Dist: xenaPython @ git+https://github.com/ucscXena/xenaPython ; extra == "analysis"
+Provides-Extra: site
+Requires-Dist: jupyter>=1.0; extra == "site"
+Requires-Dist: ipykernel>=6.29; extra == "site"
+Requires-Dist: tabulate>=0.9; extra == "site"
+Requires-Dist: pyarrow>=15.0; extra == "site"

@@ -1,0 +1,18 @@
+__pycache__/
+*.pyc
+.venv/
+_site/
+.quarto/
+*_cache/
+*_files/
+.DS_Store
+
+# Keep lightweight CSV/JSON/PNG outputs in results/; ignore large traces & raw caches
+results/cache/
+results/*.nc
+results/*.parquet
+*.so
+*.dylib
+
+/.quarto/
+**/*.quarto_ipynb

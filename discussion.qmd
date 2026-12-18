@@ -1,0 +1,61 @@
+---
+title: "Discussion: Radiation × Immune Interactions & Rational Targets"
+---
+
+```{python}
+#| output: asis
+import json
+from pathlib import Path
+import pandas as pd
+
+meta = json.loads(Path("results/run_metadata.json").read_text())
+diag = json.loads(Path("results/diagnostics_report.json").read_text())
+comp = pd.read_csv("results/model_comparison_loo.csv", index_col=0)
+inter = pd.read_csv("results/summary_interactions.csv")
+single = pd.read_csv("results/single_gene_screen.csv")[["gene","single_post_mean","single_pd","single_bf10"]]
+m = inter.merge(single, on="gene", how="left")
+
+if Path("results/summary_cox_ph_genes.csv").exists():
+    cdf = pd.read_csv("results/summary_cox_ph_genes.csv")[["gene","median_logHR","hazard_ratio_median"]]
+    m = m.merge(cdf, on="gene", how="left")
+    m["cox_concordant"] = (m["median_logTR"] * (-m["median_logHR"])) > 0
+if Path("results/prior_sensitivity_genes.csv").exists():
+    ps = pd.read_csv("results/prior_sensitivity_genes.csv")
+    sc = ps.groupby("gene")["median_logTR"].apply(lambda s: (s > 0).all() or (s < 0).all()).rename("prior_sign_consistent")
+    m = m.merge(sc, on="gene", how="left")
+
+m["Direction"] = m["median_logTR"].apply(lambda x: "Radiosensitizing" if x > 0 else "Radioresistant")
+cols = [c for c in ["gene","pathway","Direction","median_logTR","q025","q975","pd","lfsr","rope_prob","hazard_ratio_median","cox_concordant","prior_sign_consistent","single_bf10"] if c in m.columns]
+
+print("## 1. Cohort & Model Synthesis\n")
+print(f"Across **{meta['n_patients']:,} TCGA PanCanAtlas patients** ({meta['n_cancer_types']} tumor types; {meta['n_events']:,} **{meta.get('endpoint','PFI')}** events), all inference is **100% Bayesian** (95% CrI, Probability of Direction $pd$, Local False Sign Rate $\text{{lfsr}}$, ROPE probability, Savage–Dickey $\text{{BF}}_{{10}}$, and PSIS-LOO). Top-ranked model: `{comp.index[0]}` (Harrell's C-index = **{diag['c_index_overall']:.3f}**, within-cancer **{diag['c_index_within_cancer']:.3f}**).\n")
+print("## 2. Top 15 Prior-Robust Radiation × Immune Candidates\n")
+print(m.head(15)[cols].round(3).to_markdown(index=False))
+
+bench = ["AREG","ADAM17","EGFR","FGL1","LAG3","VTCN1","TNFSF9","SIGLEC15","CD276","CD274","PDCD1","CTLA4","TIGIT","HAVCR2","STING1","CGAS","TGFB1","NT5E","ADORA2A","CD47"]
+print("\n## 3. Mechanistic Benchmarks (`AREG`, Checkpoints & cGAS–STING)\n")
+print(m[m["gene"].isin(bench)].sort_values("lfsr")[cols].round(3).to_markdown(index=False))
+
+if Path("results/summary_kpca_rbf.csv").exists():
+    kdf = pd.read_csv("results/summary_kpca_rbf.csv").head(4)
+    print("\n## 4. Nonlinear `kPCA × Radiation` Immune Manifolds\n")
+    for _, r in kdf.iterrows():
+        print(f"* **`{r['feature']}`** (`log-TR={r['median_logTR']:+.3f}`, `pd={r['pd']:.3f}`, `lfsr={r['lfsr']:.3f}`, `NL={r.get('nonlinearity_index', float('nan')):.2f}`): +`{r.get('top_pos_loadings','')}` vs. −`{r.get('top_neg_loadings','')}`")
+```
+
+## 5. Rational Targets & Priorities for Further Study
+
+| Axis / Target | Radiobiology Mechanism | Rational Trial / Validation Direction |
+| :--- | :--- | :--- |
+| **`FGL1` / `LAG3`** | MHC-II–independent LAG-3 ligand driving T-cell exhaustion & blunting post-RT priming | Anti-LAG-3 (relatlimab) + hypofractionated RT in `FGL1`-high radioresistant tumors |
+| **`AREG` / `ADAM17` / `EGFR`** | RT-induced Amphiregulin reprograms macrophages/MDSCs into pro-metastatic niche | EGFR / AREG–ADAM17 blockade + RT with serial pre-/post-RT plasma AREG tracking |
+| **`VTCN1` (B7-H4) & `CD276` (B7-H3)** | Non-canonical B7 checkpoints enriched in PD-L1–low / immune-excluded tumors | B7-H3/B7-H4 ADCs or bispecifics + RT; validate B7-H4 as radiosensitivity biomarker |
+| **`TNFSF9` (4-1BBL) / `TNFRSF9`** | TNF co-stimulation expanding CD8+ T cells after RT-induced antigen release | 4-1BB/OX40/CD40 agonists sequenced *after* stereotactic RT (priming window) |
+| **`SIGLEC15` & `CD47`/`SIRPA`** | Myeloid phagocytosis checkpoints controlling post-RT antigen cross-presentation | Anti-Siglec-15 or CD47/SIRPα blockade + RT to unlock inflammatory cross-priming |
+| **`NT5E` (CD73) / `ADORA2A` / `TGFB1`** | RT-released ATP → adenosine immune escape & latent TGF-β activation | CD73/A2AR inhibitors or TGF-β traps combined with SBRT |
+| **`STING1` / `CGAS` / `TREX1`** | Cytosolic DNA IFN priming vs. high-dose (>12 Gy) `TREX1` DNA degradation | Fractionation-matched RT (8 Gy × 3) or STING agonists in `STING1`-low tumors |
+
+### Key Next Studies
+1. **Dose- & Fractionation-Annotated Validation**: Validate top prior-robust targets in cohorts with exact Gy, fractionation (SBRT vs. conventional), and nodal-field data (NRG/RTOG, EORTC, institutional RT-genomics).
+2. **Tumor-Type-Specific Interaction Slopes**: Run `--curative-rt-only` and fit histology-specific slopes in HNSC, GBM, LGG, BRCA, CESC, READ, and NSCLC.
+3. **Paired Pre- vs. Post-RT Spatial Transcriptomics**: Separate constitutive baseline resistance from radiation-inducible adaptive escape (`AREG`, `PD-L1`, `TGFB1`, `TREX1`).

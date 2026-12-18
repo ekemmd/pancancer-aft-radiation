@@ -1,0 +1,11 @@
+pathway,n_genes,pc1_var_explained,top_loading_genes
+AREG / EGFR Axis,8,0.294,"EREG (+0.50), AREG (+0.49), HBEGF (+0.40), TGFA (+0.38), EGFR (+0.33), ADAM17 (+0.30)"
+B7 / CD28,15,0.416,"ICOS (+0.36), CD86 (+0.35), PDCD1LG2 (+0.34), CTLA4 (+0.34), CD80 (+0.33), CD28 (+0.32)"
+Butyrophilin / TIM,5,0.464,"BTN2A2 (+0.57), BTN3A1 (+0.56), BTN2A1 (+0.48), TIMD4 (+0.32), HAVCR1 (+0.19)"
+IgSF / TIGIT,14,0.379,"TIGIT (+0.38), CD96 (+0.38), BTLA (+0.36), CD226 (+0.35), LAG3 (+0.34), HAVCR2 (+0.34)"
+MDSC / DDR / Hypox.,16,0.335,"CSF1R (+0.37), CD163 (+0.36), CCR2 (+0.34), IL10 (+0.34), CD68 (+0.33), CSF1 (+0.32)"
+Metabolic / Adenos.,8,0.297,"IDO1 (+0.44), ADORA2A (+0.41), IDO2 (+0.40), ENTPD1 (+0.39), TGFB1 (+0.38), TDO2 (+0.34)"
+Myeloid / LILR,13,0.506,"LILRB1 (+0.36), LAIR1 (+0.36), LILRB2 (+0.35), LILRB4 (+0.35), SIGLEC10 (+0.35), CD48 (+0.34)"
+NK / HLA-KIR,8,0.514,"KLRD1 (+0.41), KLRK1 (+0.41), KLRC1 (+0.38), HLA-E (+0.35), KIR2DL3 (+0.34), KIR3DL2 (+0.34)"
+STING / IFN / CTL,14,0.493,"CXCL10 (+0.33), CXCL9 (+0.33), PRF1 (+0.32), CD8A (+0.31), GZMB (+0.31), B2M (+0.31)"
+TNF / TNFR,20,0.383,"CD27 (+0.31), CD40LG (+0.29), FASLG (+0.28), TNFSF13B (+0.27), TNFRSF9 (+0.27), TNFRSF13B (+0.27)"

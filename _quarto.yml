@@ -1,0 +1,64 @@
+project:
+  type: website
+  output-dir: _site
+  render:
+    - "*.qmd"
+
+website:
+  title: "Pan-Cancer AFT × Radiation"
+  description: "Hierarchical Bayesian Accelerated Failure Time Model of Immune Checkpoint–Radiation Interactions in TCGA"
+  repo-url: https://github.com/ekemmd/pancancer-aft-radiation
+  repo-actions: [source, issue]
+  page-navigation: true
+  back-to-top-navigation: true
+
+  navbar:
+    background: primary
+    search: true
+    left:
+      - href: index.qmd
+        text: Overview
+      - href: methods.qmd
+        text: Methods & Stan
+      - href: eda.qmd
+        text: Cohort & EDA
+      - href: diagnostics.qmd
+        text: Diagnostics & LOO
+      - href: results.qmd
+        text: Gene Results
+      - href: representations.qmd
+        text: Pathways, PCA & kPCA
+      - href: discussion.qmd
+        text: Discussion & Targets
+    right:
+      - icon: github
+        href: https://github.com/ekemmd/pancancer-aft-radiation
+        aria-label: GitHub Repository
+
+  page-footer:
+    left: "Built with Quarto, Stan, nutpie & ArviZ"
+    right:
+      - icon: github
+        href: https://github.com/ekemmd/pancancer-aft-radiation
+
+bibliography: references.bib
+
+format:
+  html:
+    theme:
+      light: cosmo
+      dark: darkly
+    css: styles.css
+    toc: true
+    toc-depth: 3
+    code-fold: true
+    code-tools: true
+    df-print: paged
+    fig-cap-location: bottom
+    tbl-cap-location: top
+    smooth-scroll: true
+
+execute:
+  echo: false
+  warning: false
+  message: false

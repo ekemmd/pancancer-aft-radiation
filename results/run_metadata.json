@@ -1,0 +1,34 @@
+{
+  "endpoint": "PFI",
+  "curative_rt_only": false,
+  "inter_prior_sd": 0.1,
+  "n_patients": 8154,
+  "n_events": 2785,
+  "n_irradiated": 2480,
+  "n_cancer_types": 32,
+  "n_genes": 121,
+  "expr_mode": "xena",
+  "models_tested": [
+    "genes_skeptical",
+    "genes_student_t",
+    "genes_ridge",
+    "genes_horseshoe",
+    "pathways_rcs",
+    "pca_rcs",
+    "kpca_rbf"
+  ],
+  "families_tested": [
+    "lognormal",
+    "weibull",
+    "loglogistic",
+    "cox_ph"
+  ],
+  "selected_model": "lognormal__genes_ridge",
+  "selected_family": "lognormal",
+  "selected_representation": "genes_ridge",
+  "chains": 4,
+  "tune": 1000,
+  "draws": 1000,
+  "smoke_test": false,
+  "passed_strict_gates": false
+}

@@ -1,0 +1,74 @@
+---
+title: "Pathway Axes, Linear PCA & RBF Kernel PCA Representations"
+---
+
+All five immune-checkpoint representations (`genes_ridge`, `genes_horseshoe`, `pathways_rcs`, `pca_rcs`, `kpca_rbf`) were fit on the exact same cohort and covariates and benchmarked out-of-sample via **PSIS-LOO** (see **Diagnostics & LOO**).
+
+## 1. Seven Mechanistic Immune Checkpoint Pathway Axes (3-Knot Harrell RCS)
+
+![7 Mechanistic Immune Checkpoint Pathway Axes × Radiation linear & nonlinear Harrell RCS interaction terms.](results/plot_pathways.png){#fig-pathways}
+
+![Nonlinear Harrell 3-knot RCS response curves across the 7 canonical immune checkpoint pathway axes.](results/plot_pathway_splines.png){#fig-pw-splines}
+
+```{python}
+#| output: asis
+import pandas as pd
+from pathlib import Path
+if Path("results/pathway_definitions.csv").exists():
+    print("### Pathway PC1 Definitions & Top Contributing Checkpoints\n")
+    print(pd.read_csv("results/pathway_definitions.csv").to_markdown(index=False))
+if Path("results/summary_pathways_rcs.csv").exists():
+    print("\n### Pathway Axis Posterior Interactions\n")
+    df = pd.read_csv("results/summary_pathways_rcs.csv")
+    print(df[["feature", "median_logTR", "q025", "q975", "time_ratio_median", "pd", "lfsr", "mean_shrinkage_kappa", "r_hat"]].round(3).to_markdown(index=False))
+```
+
+## 2. Linear PCA + 3-Knot Harrell RCS (Orthogonal Unsupervised Axes)
+
+![Top 10 Linear Principal Components × Radiation linear & nonlinear interaction terms.](results/plot_pca_effects.png){#fig-pca}
+
+```{python}
+#| output: asis
+import pandas as pd
+from pathlib import Path
+if Path("results/pca_loadings.csv").exists():
+    print("### Linear PCA Variance Explained & Gene Loadings\n")
+    print(pd.read_csv("results/pca_loadings.csv").to_markdown(index=False))
+if Path("results/summary_pca_rcs.csv").exists():
+    print("\n### Linear PCA Posterior Interactions\n")
+    df = pd.read_csv("results/summary_pca_rcs.csv")
+    print(df[["feature", "median_logTR", "q025", "q975", "pd", "lfsr", "mean_shrinkage_kappa", "r_hat"]].round(3).to_markdown(index=False))
+```
+
+## 3. RBF Kernel PCA (Nonlinear Multi-Gene Co-Expression Manifold)
+
+![Top 10 RBF Kernel PCA Components × Radiation interaction effects.](results/plot_kpca_effects.png){#fig-kpca}
+
+```{python}
+#| output: asis
+import pandas as pd
+from pathlib import Path
+if Path("results/kpca_gene_correlations.csv").exists():
+    print("### Post-Hoc Biological Annotations (Top Spearman Gene Correlations per kPC)\n")
+    print(pd.read_csv("results/kpca_gene_correlations.csv").to_markdown(index=False))
+if Path("results/summary_kpca_rbf.csv").exists():
+    print("\n### RBF Kernel PCA Posterior Interactions\n")
+    df = pd.read_csv("results/summary_kpca_rbf.csv")
+    print(df[["feature", "median_logTR", "q025", "q975", "pd", "lfsr", "mean_shrinkage_kappa", "r_hat"]].round(3).to_markdown(index=False))
+```
+
+### RBF Kernel PCA Gene Loadings & Heatmap
+
+![Top 12 gene loadings for the top 4 radiation-interacting kPCs.](results/plot_kpca_loadings.png)
+
+![Spearman gene-loading heatmap across all 10 RBF kPCs.](results/plot_kpca_heatmap.png)
+
+```{python}
+#| output: asis
+import pandas as pd
+from pathlib import Path
+if Path("results/summary_kpca_rbf.csv").exists():
+    df = pd.read_csv("results/summary_kpca_rbf.csv")
+    cols = [c for c in ["feature","median_logTR","q025","q975","pd","lfsr","linear_R2","nonlinearity_index","top_pos_loadings","top_neg_loadings"] if c in df.columns]
+    print(df[cols].round(3).to_markdown(index=False))
+```

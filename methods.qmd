@@ -1,0 +1,38 @@
+---
+title: "Statistical Methodology & Stan Specifications"
+---
+
+## 1. Multi-Family Right-Censored AFT Models & Stratified Bayesian Cox PH
+
+All models share the exact same TCGA PanCanAtlas curated cohort (`TCGA-CDR-SupplementalTableS1.xlsx`, `clinical_PANCAN_patient_with_followup.tsv`, `merged_sample_quality_annotations.tsv`, and primary-tumor PanCanAtlas RNA-seq), the same 4-knot Harrell RCS on age, the same 17 clinical + Keller (2014) Covariate × Radiation adjustment controls, and exact Bayesian marginalization over missing stages:
+
+* **Parametric AFT Families** (`Log-Normal`, `Weibull`, `Log-Logistic`): Model $y_n = \log(T_n)$ directly so $\exp(\beta) = \text{Time Ratio (TR)}$ ($\text{TR} > 1$ = prolonged survival/PFI).
+* **Stratified Piecewise-Exponential Bayesian Cox PH**: Models cancer-type-stratified smooth baseline hazards $h_{0, j}(t)$ across $B = 8$ event-time quantile intervals with a random-walk smoothness prior and cancer-specific shape deviations:
+  $$\log p_Y(y_n, e_n \mid \eta_n, \boldsymbol{\lambda}_{j[n]}) = e_n\big(\log h_{0, j[n]}(e^{y_n}) + \eta_n + y_n\big) - H_{0, j[n]}(e^{y_n})\exp(\eta_n).$$
+  Including the exact log-time Jacobian ($+y_n$ for uncensored events) places the Cox PH pointwise `log_lik` on the **identical scale** as all three AFT families for valid PSIS-LOO comparison via `az.compare`. Here $\exp(\beta) = \text{Hazard Ratio (HR)}$ ($\text{HR} < 1$ = radiosensitizing).
+
+## 2. Exact Stan Programs
+
+::: {.panel-tabset}
+
+### Stratified Bayesian Cox PH (`stan/pan_cancer_cox_ph.stan`)
+
+```{python}
+#| output: asis
+from pathlib import Path
+print('```{.stan filename="stan/pan_cancer_cox_ph.stan"}')
+print(Path("stan/pan_cancer_cox_ph.stan").read_text())
+print("```")
+```
+
+### Multi-Family AFT (`stan/pan_cancer_aft.stan`)
+
+```{python}
+#| output: asis
+from pathlib import Path
+print('```{.stan filename="stan/pan_cancer_aft.stan"}')
+print(Path("stan/pan_cancer_aft.stan").read_text())
+print("```")
+```
+
+:::

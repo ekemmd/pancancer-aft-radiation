@@ -1,0 +1,9 @@
+prior_regime,elpd_loo,elpd_se,p_loo,mean_kappa,n_pd_ge_90,top_3_genes
+"Skeptical N(0, 0.05)",-6820.23,82.58,201.79,0.493,12,"FGL1, ERBB3, VTCN1"
+"Skeptical N(0, 0.10)",-6834.75,82.86,230.04,0.197,23,"ERBB3, EREG, FGL1"
+"Skeptical N(0, 0.15)",-6844.7,83.01,242.33,0.099,24,"EREG, ERBB3, CD226"
+"Skeptical N(0, 0.20)",-6850.83,83.13,249.25,0.059,25,"ERBB3, EREG, CD226"
+"Skeptical N(0, 0.25)",-6855.09,83.16,252.56,0.038,25,"EREG, ERBB3, CD226"
+Hierarchical Student-t4,,,,0.805,0,"FGL1, VTCN1, ERBB3"
+Hierarchical Ridge,,,,0.782,0,"ERBB3, VTCN1, FGL1"
+Cauchy Horseshoe,,,,0.944,0,"VTCN1, ERBB3, FGL1"

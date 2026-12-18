@@ -1,0 +1,23 @@
+,rank,elpd_diff,dse,p_worse,diag_diff,diag_elpd,p_loo,elpd_loo,se,weight
+lognormal__genes_ridge,0,0.0,0.0,,,,180.0,-6800.0,82.0,0.57
+lognormal__genes_student_t,1,-0.41,0.41,0.85,|elpd_diff| < 4,,180.0,-6800.0,82.0,0.0
+lognormal__genes_horseshoe,2,-2.6,1.7,0.93,|elpd_diff| < 4,,170.0,-6800.0,82.0,7.9e-11
+lognormal__genes_skeptical,3,-17.0,6.6,0.99,,,230.0,-6800.0,83.0,1.9e-10
+loglogistic__genes_student_t,4,-36.0,6.5,1.0,,,190.0,-6900.0,83.0,0.0
+loglogistic__genes_ridge,5,-37.0,6.5,1.0,,,190.0,-6900.0,83.0,0.0
+loglogistic__genes_horseshoe,6,-39.0,6.7,1.0,,,190.0,-6900.0,83.0,0.0
+cox_ph__genes_ridge,7,-47.0,18.0,1.0,,1 k̂ > 0.70,270.0,-6900.0,84.0,4.3e-12
+cox_ph__genes_student_t,8,-48.0,18.0,1.0,,1 k̂ > 0.70,270.0,-6900.0,84.0,3.3e-12
+cox_ph__genes_horseshoe,9,-48.0,18.0,1.0,,,260.0,-6900.0,84.0,0.17
+lognormal__pca_rcs,10,-48.0,11.0,1.0,,,120.0,-6900.0,82.0,0.029
+lognormal__kpca_rbf,11,-53.0,11.0,1.0,,,110.0,-6900.0,82.0,0.057
+loglogistic__genes_skeptical,12,-53.0,9.3,1.0,,,240.0,-6900.0,83.0,0.0
+cox_ph__genes_skeptical,13,-62.0,19.0,1.0,,3 k̂ > 0.70,320.0,-6900.0,84.0,0.17
+lognormal__pathways_rcs,14,-80.0,13.0,1.0,,,110.0,-6900.0,83.0,9.4e-12
+loglogistic__pca_rcs,15,-92.0,13.0,1.0,,,120.0,-6900.0,83.0,0.0
+loglogistic__kpca_rbf,16,-96.0,14.0,1.0,,,110.0,-6900.0,83.0,0.0
+cox_ph__pca_rcs,17,-110.0,20.0,1.0,,,200.0,-6900.0,84.0,1.6e-11
+cox_ph__kpca_rbf,18,-110.0,21.0,1.0,,,190.0,-6900.0,84.0,2.3e-11
+loglogistic__pathways_rcs,19,-120.0,15.0,1.0,,,110.0,-6900.0,83.0,0.0
+cox_ph__pathways_rcs,20,-130.0,21.0,1.0,,,190.0,-6900.0,84.0,2.1e-11
+weibull__genes_student_t,21,-180.0,15.0,1.0,,4 k̂ > 0.70,220.0,-7000.0,86.0,0.0

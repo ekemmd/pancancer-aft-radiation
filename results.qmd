@@ -1,0 +1,59 @@
+---
+title: "Clinical Covariates, AFT & Stratified Bayesian Cox PH Results"
+---
+
+## Clinical Covariates, Keller ($C \times R$) Controls & Nonlinear Age RCS
+
+![Clinical main effects (blue) and Keller (2014) Covariate × Radiation controls (purple), 50% & 95% CrI.](results/plot_clinical_effects.png){#fig-clinical}
+
+![Nonlinear partial effect of age at diagnosis via 4-knot Harrell Restricted Cubic Spline.](results/plot_age_spline.png){#fig-age-rcs}
+
+```{python}
+#| output: asis
+import pandas as pd
+glob = pd.read_csv("results/summary_global.csv", index_col=0)
+print(glob[["mean", "sd", "ci_2.5%", "ci_97.5%", "ess_bulk", "r_hat"]].round(3).to_markdown())
+```
+
+## Pan-Cancer Radiation Heterogeneity
+
+![Partially pooled tumor-type-specific radiation effects across TCGA cancers.](results/plot_cancer_radiation_slopes.png){#fig-cancer-rad}
+
+## Stratified Bayesian Cox PH (Hazard Ratios) & AFT Concordance
+
+In the cancer-stratified Bayesian Cox PH model, **$\log\text{HR} < 0$ ($\text{HR} < 1$, green)** indicates **radiosensitization**, mirroring **$\log\text{TR} > 0$ ($\text{TR} > 1$)** in the AFT models.
+
+```{python}
+#| output: asis
+from pathlib import Path
+import pandas as pd
+
+if Path("results/plot_cox_vs_aft.png").exists():
+    print("![Concordance of Radio-Immune × Radiation interactions between Stratified Bayesian Cox PH (−log HR) and AFT (+log TR).](results/plot_cox_vs_aft.png){#fig-cox-aft}\n")
+if Path("results/plot_cox_ph_interactions.png").exists():
+    print("![Top 25 Radio-Immune × Radiation interactions from the Stratified Bayesian Cox PH model (log Hazard Ratio; <0 = Radiosensitizing).](results/plot_cox_ph_interactions.png){#fig-cox-forest}\n")
+if Path("results/summary_cox_ph_genes.csv").exists():
+    print("### Top 30 Stratified Bayesian Cox PH Hazard Ratios\n")
+    cdf = pd.read_csv("results/summary_cox_ph_genes.csv")
+    cols = ["gene", "pathway", "median_logHR", "q025", "q975", "hazard_ratio_median", "hazard_ratio_q025", "hazard_ratio_q975", "pd", "lfsr", "rope_prob", "mean_shrinkage_kappa", "r_hat"]
+    print(cdf[cols].head(30).round(3).to_markdown(index=False))
+```
+
+## Bayesian Shrinkage & Collinearity Audit (Single-Gene vs. Joint Posteriors)
+
+![Comparison of top 20 genes across single-gene Bayesian posteriors (with Savage–Dickey BF10), joint skeptical priors, hierarchical shrinkage, and Cauchy Horseshoe.](results/plot_method_comparison.png){#fig-audit}
+
+## Top 25 Joint Radio-Immune × Radiation Interactions
+
+![Top 25 Radio-Immune × Radiation interactions (50% & 95% CrI).](results/plot_interactions.png){#fig-interactions}
+
+```{python}
+#| output: asis
+import pandas as pd
+
+inter = pd.read_csv("results/summary_interactions.csv")
+single = pd.read_csv("results/single_gene_screen.csv")[["gene", "single_post_mean", "single_pd", "single_bf10"]]
+merged = inter.merge(single, on="gene", how="left")
+cols = ["gene", "pathway", "median_logTR", "q025", "q975", "time_ratio_median", "pd", "lfsr", "rope_prob", "mean_shrinkage_kappa", "single_post_mean", "single_pd", "single_bf10", "r_hat"]
+print(merged[cols].round(3).to_markdown(index=False))
+```

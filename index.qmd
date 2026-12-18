@@ -1,0 +1,51 @@
+---
+title: "Pan-Cancer Hierarchical AFT × Radiation Interaction Analysis"
+subtitle: "Bayesian Survival Modeling of Radio-Immunogenomic Interactions in TCGA (Stan + nutpie)"
+---
+
+```{python}
+#| output: asis
+import json
+from pathlib import Path
+
+meta = json.loads(Path("results/run_metadata.json").read_text())
+diag = json.loads(Path("results/diagnostics_report.json").read_text())
+
+if meta["expr_mode"] == "synthetic_null":
+    print(
+        "::: {.callout-warning}\n"
+        "### Synthetic Null-Calibration Mode\n"
+        "This build ran real TCGA survival & radiation data against synthetic null genes to check shrinkage calibration.\n"
+        ":::\n"
+    )
+elif meta.get("smoke_test"):
+    print(
+        "::: {.callout-note}\n"
+        "### Smoke-Test Preview Build\n"
+        "Generated from a fast 2-chain/200-draw smoke test. Run the full 3-family 4-chain pipeline for final inference.\n"
+        ":::\n"
+    )
+
+gate = "PASS" if diag["passed_strict_gates"] else "CHECK"
+print(f"""
+<div class="kpi-grid">
+  <div class="kpi-card"><div class="kpi-label">Patients Analyzed</div><div class="kpi-value">{meta['n_patients']:,}</div></div>
+  <div class="kpi-card"><div class="kpi-label">TCGA Cancer Types</div><div class="kpi-value">{meta['n_cancer_types']}</div></div>
+  <div class="kpi-card"><div class="kpi-label">OS Events</div><div class="kpi-value">{meta['n_events']:,} ({meta['n_events']/meta['n_patients']:.1%})</div></div>
+  <div class="kpi-card"><div class="kpi-label">Selected AFT Family</div><div class="kpi-value">{diag['selected_family'].upper()}</div></div>
+  <div class="kpi-card"><div class="kpi-label">Harrell's C-Index</div><div class="kpi-value">{diag['c_index_overall']:.3f}</div></div>
+  <div class="kpi-card"><div class="kpi-label">MCMC Gates</div><div class="kpi-value">{gate}</div></div>
+</div>
+""")
+```
+
+## Study Overview
+
+This repository implements a fully Bayesian hierarchical Accelerated Failure Time (AFT) framework to estimate **within-tumor-type gene $\times$ radiation interactions** across TCGA [@liu2018integrated] using **Stan** compiled via BridgeStan and sampled with **nutpie**.
+
+Key methodological safeguards:
+
+1. **Within-Cancer-Type Gene Standardization** on batch-corrected TCGA PanCanAtlas primary-tumor RNA-seq (48 curated genes across 6 radio-immunogenomic pathways) to isolate biological radiosensitization from cross-tissue expression confounding.
+2. **Bivariate Hierarchical Partial Pooling** of tumor-type intercepts ($\alpha_j$) and radiation slopes ($\beta_{\mathrm{rad}, j}$), plus heteroscedastic tumor-specific residual dispersion ($\sigma_j$).
+3. **Three-Way Bayesian Stage Modeling** with centered monotonic ordinal stage shifts [@burkner2020modelling] and exact marginalization over cancer-specific missing-stage distributions ($\pi_j$).
+4. **Regularized Horseshoe Shrinkage** [@piironen2017sparsity] calibrated to effective irradiated event counts, paired with **PSIS-LOO model selection** across Log-Normal, Weibull, and Log-Logistic AFT families.

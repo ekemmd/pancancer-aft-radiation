@@ -1,0 +1,26 @@
+---
+title: "Cohort Construction & Exploratory Survival"
+---
+
+## Cohort Construction (STROBE Attrition)
+
+```{python}
+#| output: asis
+import pandas as pd
+print(pd.read_csv("results/cohort_attrition.csv").to_markdown(index=False))
+```
+
+## Table One (Stratified by Radiation Therapy; Standardized Mean Differences)
+
+Covariate balance across radiation groups is summarized via **Standardized Mean Differences (SMD)** rather than frequentist hypothesis tests.
+
+```{python}
+#| output: asis
+import pandas as pd
+t1 = pd.read_csv("results/table_one.csv").fillna("")
+print(t1.to_markdown(index=False))
+```
+
+## Descriptive Unadjusted Kaplan–Meier Survival Curves
+
+![Descriptive Pan-Cancer Kaplan–Meier curves stratified by documented radiation status (95% confidence bands; formal inference is performed via the covariate-adjusted Bayesian models).](results/eda_kaplan_meier.png){#fig-km}

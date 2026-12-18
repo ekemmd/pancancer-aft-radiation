@@ -1,0 +1,9 @@
+step,n_patients,n_events,n_cancers,dropped
+1. Raw PanCanAtlas TCGA-CDR cohort,11160,3996,33,0
+2. Exclude redacted & PanCanAtlas QC-blacklisted patients,11103,3957,33,57
+3. TCGA-CDR recommended cancers for PFI,10903,3957,32,200
+4. Valid PFI & >30-day landmark,10371,3838,32,532
+5. Exclude neoadjuvant-treated patients (pre-treatment RNA baseline),10239,3755,32,132
+6. Documented radiation therapy in clinical_PANCAN_followup (YES/NO),9155,3425,32,1084
+7. Matched QC-passing primary tumor RNA-seq (121 genes),8154,2785,32,1001
+8. Cancers with N>=20 & >=5 PFI events,8154,2785,32,0
