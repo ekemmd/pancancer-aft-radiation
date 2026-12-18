@@ -30,6 +30,8 @@ website:
         text: Pathways, PCA & kPCA
       - href: discussion.qmd
         text: Discussion & Targets
+      - href: conclusion.qmd
+        text: Clinical Conclusion
     right:
       - icon: github
         href: https://github.com/ekemmd/pancancer-aft-radiation

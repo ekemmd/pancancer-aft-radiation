@@ -30,10 +30,10 @@ m["Direction"] = m["median_logTR"].apply(lambda x: "Radiosensitizing" if x > 0 e
 cols = [c for c in ["gene","pathway","Direction","median_logTR","q025","q975","pd","hazard_ratio_median","cox_concordant","prior_sign_consistent","single_bf10"] if c in m.columns]
 
 print("## 1. Cohort, Survival Architecture & Clinical Validity\n")
-print(f"Across **{meta['n_patients']:,} QC-verified, neoadjuvant-naïve TCGA PanCanAtlas patients** ({meta['n_cancer_types']} solid tumor types; {meta['n_events']:,} **{meta.get('endpoint','PFI')}** events), all inference is **100% Bayesian** (95% CrI, Probability of Direction $pd$, Local False Sign Rate $\text{{lfsr}}$, ROPE probability, Savage–Dickey $\text{{BF}}_{{10}}$, and PSIS-LOO).\n")
-print(f"* **Survival Family Selection (PSIS-LOO):** Top model `{comp.index[0]}` (`ELPD = {comp.iloc[0]['elpd_loo']:.1f} ± {comp.iloc[0]['se']:.1f}`; **0** patients with Pareto-$\hat{k} > 0.7$; Harrell's C-index = **{diag['c_index_overall']:.3f}** overall, **{diag['c_index_within_cancer']:.3f}** within-cancer). Log-Normal AFT substantially outperformed Weibull AFT and Stratified Cox PH, reflecting the unimodal post-treatment recurrence hazard of pan-cancer PFI.")
+print(f"Across **{meta['n_patients']:,} QC-verified, neoadjuvant-naïve TCGA PanCanAtlas patients** ({meta['n_cancer_types']} solid tumor types; {meta['n_events']:,} **{meta.get('endpoint','PFI')}** events), all inference is **100% Bayesian** (95% CrI, Probability of Direction $pd$, Local False Sign Rate `lfsr`, ROPE probability, Savage–Dickey BF<sub>10</sub>, and PSIS-LOO).\n")
+print(f"* **Survival Family Selection (PSIS-LOO):** Top model `{comp.index[0]}` (`ELPD = {comp.iloc[0]['elpd_loo']:.1f} ± {comp.iloc[0]['se']:.1f}`; **0** patients with Pareto-k̂ > 0.7; Harrell's C-index = **{diag['c_index_overall']:.3f}** overall, **{diag['c_index_within_cancer']:.3f}** within-cancer). Log-Normal AFT substantially outperformed Weibull AFT and Stratified Cox PH, reflecting the unimodal post-treatment recurrence hazard of pan-cancer PFI.")
 if "cox_aft_spearman_rho" in diag:
-    print(f"* **Scale Invariance:** Gene × RT interaction rankings were strongly concordant between Log-Normal AFT (+log TR) and Stratified Bayesian Cox PH (−log HR) (**Spearman $\rho = {diag['cox_aft_spearman_rho']:.3f}$**).")
+    print(f"* **Scale Invariance:** Gene × RT interaction rankings were strongly concordant between Log-Normal AFT (+log TR) and Stratified Bayesian Cox PH (−log HR) (**Spearman ρ = {diag['cox_aft_spearman_rho']:.3f}**).")
 print("* **Clinical Sanity Checks:** Adjuvant RT substantially mitigated high-risk clinical features, with strongly positive Keller interactions for **Positive Surgical Margins × RT**, **Systemic Therapy × RT (ChemoRT)**, **Stage × RT**, and **High Grade × RT** (see **Gene & Cox PH Results**).\n")
 
 print("## 2. Top 15 Radio-Immune × Radiation Targets (Cross-Scale & Prior Audit)\n")
@@ -41,7 +41,7 @@ print(m.head(15)[cols].round(3).to_markdown(index=False))
 
 bench = ["AREG","TGFA","EGFR","ADAM17","CXCL8","RAD51","FGL1","LAG3","VTCN1","TNFSF9","SIGLEC15","CD276","CD274","PDCD1","PDCD1LG2","CTLA4","TIGIT","HAVCR2","STING1","TGFB1","NT5E","CD47","SIRPA"]
 print("\n## 3. Mechanistic Benchmarks: Non-Canonical Hits vs. Canonical ICI Null Evidence\n")
-print("Unlike frequentist p-values, Savage–Dickey Bayes Factors ($\text{{BF}}_{{10}} < 1$) directly quantify **evidence favoring the null** for canonical T-cell checkpoints (`PDCD1`, `CTLA4`, `TIGIT`, `LAG3`, `HAVCR2`), contrasting sharply with strong evidence ($\text{{BF}}_{{10}} > 10$) for `TNFSF9`, `VTCN1`, `CXCL8`, `FGL1`, and `TGFA`.\n")
+print("Unlike frequentist p-values, Savage–Dickey Bayes Factors ($BF_{10} < 1$) directly quantify **evidence favoring the null** for canonical T-cell checkpoints (`PDCD1`, `CTLA4`, `TIGIT`, `LAG3`, `HAVCR2`), contrasting sharply with strong evidence ($BF_{10} > 10$) for `TNFSF9`, `VTCN1`, `CXCL8`, `FGL1`, and `TGFA`.\n")
 print(m[m["gene"].isin(bench)].sort_values("lfsr")[cols].round(3).to_markdown(index=False))
 
 print("\n## 4. Convergent Pathway, Linear PCA & Nonlinear RBF kPCA Axes\n")
@@ -71,7 +71,7 @@ if Path("results/summary_kpca_rbf.csv").exists():
 
 Three overarching translational insights emerge across all four modeling layers (Pathways, Linear PCA, RBF kPCA, and Gene-level AFT + Cox PH):
 
-1. **Generic "Immune-Hot vs. Cold" Status (`PC1`/`kPC1` and Canonical PD-1/CTLA-4/TIGIT) Does Not Strongly Modify Pan-Cancer RT Efficacy**: `PC1` explains 34.3% of immune variance yet shows a near-null RT interaction (`pd = 0.69`), and individual classic checkpoints show $	ext{BF}_{10} < 1$. Unselected RT + PD-1/CTLA-4 combinations therefore lack pan-cancer biomarker specificity.
+1. **Generic "Immune-Hot vs. Cold" Status (`PC1`/`kPC1` and Canonical PD-1/CTLA-4/TIGIT) Does Not Strongly Modify Pan-Cancer RT Efficacy**: `PC1` explains 34.3% of immune variance yet shows a near-null RT interaction (`pd = 0.69`), and individual classic checkpoints show $\text{BF}_{10} < 1$. Unselected RT + PD-1/CTLA-4 combinations therefore lack pan-cancer biomarker specificity.
 2. **Co-Expressed `AREG`/`EREG`/`TGFA`/`HBEGF`–`EGFR` + `NT5E` (CD73) + `CXCL8` (IL-8) Is the #1 Pan-Cancer Radioresistance Program**: While collinear EGFR ligands split variance at the single-gene level, unifying them via **Pathway PC1 (`AREG / EGFR Axis`, `pd = 97.1%`)**, **Linear `PC2` (`pd = 98.5%`)**, and **RBF `kPC2` (`pd = 98.5%`)** exposes the strongest pan-cancer radioresistance axis—opposing lymphoid co-stimulation (`CD27`, `ICOS`, `CD40LG`, `TNFRSF13C`).
 3. **Two Orthogonal Secondary Resistance Programs**: **(a)** Fibrotic/angiogenic **`TGFB1` + `CD276` (B7-H3) + `VEGFA` + `HIF1A` + `EGFR`** (`PC4` `pd = 96.7%`, `kPC3` `pd = 93.5%`, opposing radiosensitizing `VTCN1`/B7-H4) and **(b)** **Homologous Recombination DDR (`RAD51`/`PARP1`/`ATM`) + `FGL1`** (`PC8` `pd = 95.5%`, opposing `SIGLEC15` and B-cell `TNFRSF17`/`TNFRSF13B`).
 4. **Caution on Collinearity Suppressors**: Genes showing strong joint effects despite weak marginal evidence (e.g., `CD40LG`: joint `-0.104`, single-gene `BF10 = 0.46`) should be treated as conditional collinearity effects rather than standalone single-gene targets.
