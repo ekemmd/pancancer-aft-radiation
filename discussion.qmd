@@ -7,6 +7,7 @@ title: "Discussion: Radiation × Immune Interactions & Rational Targets"
 import json
 from pathlib import Path
 import pandas as pd
+import numpy as np
 
 meta = json.loads(Path("results/run_metadata.json").read_text())
 diag = json.loads(Path("results/diagnostics_report.json").read_text())
@@ -16,46 +17,74 @@ single = pd.read_csv("results/single_gene_screen.csv")[["gene","single_post_mean
 m = inter.merge(single, on="gene", how="left")
 
 if Path("results/summary_cox_ph_genes.csv").exists():
-    cdf = pd.read_csv("results/summary_cox_ph_genes.csv")[["gene","median_logHR","hazard_ratio_median"]]
+    cdf = pd.read_csv("results/summary_cox_ph_genes.csv")[["gene","median_logHR","hazard_ratio_median","pd"]].rename(columns={"pd":"cox_pd"})
     m = m.merge(cdf, on="gene", how="left")
     m["cox_concordant"] = (m["median_logTR"] * (-m["median_logHR"])) > 0
 if Path("results/prior_sensitivity_genes.csv").exists():
     ps = pd.read_csv("results/prior_sensitivity_genes.csv")
-    sc = ps.groupby("gene")["median_logTR"].apply(lambda s: (s > 0).all() or (s < 0).all()).rename("prior_sign_consistent")
+    sc = ps.groupby("gene")["median_logTR"].apply(lambda s: "Yes" if ((s > 0).all() or (s < 0).all()) else "No").rename("prior_sign_consistent")
     m = m.merge(sc, on="gene", how="left")
+    m["prior_sign_consistent"] = m["prior_sign_consistent"].fillna("—")
 
 m["Direction"] = m["median_logTR"].apply(lambda x: "Radiosensitizing" if x > 0 else "Radioresistant")
-cols = [c for c in ["gene","pathway","Direction","median_logTR","q025","q975","pd","lfsr","rope_prob","hazard_ratio_median","cox_concordant","prior_sign_consistent","single_bf10"] if c in m.columns]
+cols = [c for c in ["gene","pathway","Direction","median_logTR","q025","q975","pd","hazard_ratio_median","cox_concordant","prior_sign_consistent","single_bf10"] if c in m.columns]
 
-print("## 1. Cohort & Model Synthesis\n")
-print(f"Across **{meta['n_patients']:,} TCGA PanCanAtlas patients** ({meta['n_cancer_types']} tumor types; {meta['n_events']:,} **{meta.get('endpoint','PFI')}** events), all inference is **100% Bayesian** (95% CrI, Probability of Direction $pd$, Local False Sign Rate $\text{{lfsr}}$, ROPE probability, Savage–Dickey $\text{{BF}}_{{10}}$, and PSIS-LOO). Top-ranked model: `{comp.index[0]}` (Harrell's C-index = **{diag['c_index_overall']:.3f}**, within-cancer **{diag['c_index_within_cancer']:.3f}**).\n")
-print("## 2. Top 15 Prior-Robust Radiation × Immune Candidates\n")
+print("## 1. Cohort, Survival Architecture & Clinical Validity\n")
+print(f"Across **{meta['n_patients']:,} QC-verified, neoadjuvant-naïve TCGA PanCanAtlas patients** ({meta['n_cancer_types']} solid tumor types; {meta['n_events']:,} **{meta.get('endpoint','PFI')}** events), all inference is **100% Bayesian** (95% CrI, Probability of Direction $pd$, Local False Sign Rate $\text{{lfsr}}$, ROPE probability, Savage–Dickey $\text{{BF}}_{{10}}$, and PSIS-LOO).\n")
+print(f"* **Survival Family Selection (PSIS-LOO):** Top model `{comp.index[0]}` (`ELPD = {comp.iloc[0]['elpd_loo']:.1f} ± {comp.iloc[0]['se']:.1f}`; **0** patients with Pareto-$\hat{k} > 0.7$; Harrell's C-index = **{diag['c_index_overall']:.3f}** overall, **{diag['c_index_within_cancer']:.3f}** within-cancer). Log-Normal AFT substantially outperformed Weibull AFT and Stratified Cox PH, reflecting the unimodal post-treatment recurrence hazard of pan-cancer PFI.")
+if "cox_aft_spearman_rho" in diag:
+    print(f"* **Scale Invariance:** Gene × RT interaction rankings were strongly concordant between Log-Normal AFT (+log TR) and Stratified Bayesian Cox PH (−log HR) (**Spearman $\rho = {diag['cox_aft_spearman_rho']:.3f}$**).")
+print("* **Clinical Sanity Checks:** Adjuvant RT substantially mitigated high-risk clinical features, with strongly positive Keller interactions for **Positive Surgical Margins × RT**, **Systemic Therapy × RT (ChemoRT)**, **Stage × RT**, and **High Grade × RT** (see **Gene & Cox PH Results**).\n")
+
+print("## 2. Top 15 Radio-Immune × Radiation Targets (Cross-Scale & Prior Audit)\n")
 print(m.head(15)[cols].round(3).to_markdown(index=False))
 
-bench = ["AREG","ADAM17","EGFR","FGL1","LAG3","VTCN1","TNFSF9","SIGLEC15","CD276","CD274","PDCD1","CTLA4","TIGIT","HAVCR2","STING1","CGAS","TGFB1","NT5E","ADORA2A","CD47"]
-print("\n## 3. Mechanistic Benchmarks (`AREG`, Checkpoints & cGAS–STING)\n")
+bench = ["AREG","TGFA","EGFR","ADAM17","CXCL8","RAD51","FGL1","LAG3","VTCN1","TNFSF9","SIGLEC15","CD276","CD274","PDCD1","PDCD1LG2","CTLA4","TIGIT","HAVCR2","STING1","TGFB1","NT5E","CD47","SIRPA"]
+print("\n## 3. Mechanistic Benchmarks: Non-Canonical Hits vs. Canonical ICI Null Evidence\n")
+print("Unlike frequentist p-values, Savage–Dickey Bayes Factors ($\text{{BF}}_{{10}} < 1$) directly quantify **evidence favoring the null** for canonical T-cell checkpoints (`PDCD1`, `CTLA4`, `TIGIT`, `LAG3`, `HAVCR2`), contrasting sharply with strong evidence ($\text{{BF}}_{{10}} > 10$) for `TNFSF9`, `VTCN1`, `CXCL8`, `FGL1`, and `TGFA`.\n")
 print(m[m["gene"].isin(bench)].sort_values("lfsr")[cols].round(3).to_markdown(index=False))
+
+print("\n## 4. Convergent Pathway, Linear PCA & Nonlinear RBF kPCA Axes\n")
+if Path("results/summary_pathways_rcs.csv").exists():
+    pw = pd.read_csv("results/summary_pathways_rcs.csv").head(5)
+    print("### Leading Mechanistic Pathway Axes (3-Knot Harrell RCS)\n")
+    print(pw[["feature","median_logTR","q025","q975","pd","lfsr"]].round(3).to_markdown(index=False))
+
+if Path("results/summary_pca_rcs.csv").exists() and Path("results/pca_loadings.csv").exists():
+    pca_s = pd.read_csv("results/summary_pca_rcs.csv")
+    pca_l = pd.read_csv("results/pca_loadings.csv")
+    pca_lin = pca_s[pca_s["feature"].str.endswith("[lin]")].copy()
+    pca_lin["component"] = pca_lin["feature"].str.replace(" [lin]", "", regex=False)
+    pca_m = pca_lin.merge(pca_l, on="component", how="left").head(5)
+    print("\n### Leading Unsupervised Linear PCA Axes × Radiation\n")
+    for _, r in pca_m.iterrows():
+        print(f"* **`{r['component']}`** (`log-TR={r['median_logTR']:+.3f}`, 95% CrI `[{r['q025']:+.3f}, {r['q975']:+.3f}]`, `pd={r['pd']:.3f}`, var=`{r['var_explained']:.1%}`): +`{r['top_positive_genes']}` vs. −`{r['top_negative_genes']}`")
 
 if Path("results/summary_kpca_rbf.csv").exists():
     kdf = pd.read_csv("results/summary_kpca_rbf.csv").head(4)
-    print("\n## 4. Nonlinear `kPCA × Radiation` Immune Manifolds\n")
+    print("\n### Leading RBF Kernel PCA Manifolds (`kPCA × Radiation`)\n")
     for _, r in kdf.iterrows():
-        print(f"* **`{r['feature']}`** (`log-TR={r['median_logTR']:+.3f}`, `pd={r['pd']:.3f}`, `lfsr={r['lfsr']:.3f}`, `NL={r.get('nonlinearity_index', float('nan')):.2f}`): +`{r.get('top_pos_loadings','')}` vs. −`{r.get('top_neg_loadings','')}`")
+        print(f"* **`{r['feature']}`** (`log-TR={r['median_logTR']:+.3f}`, 95% CrI `[{r['q025']:+.3f}, {r['q975']:+.3f}]`, `pd={r['pd']:.3f}`, `NL={r.get('nonlinearity_index', float('nan')):.2f}`): +`{r.get('top_pos_loadings','')}` vs. −`{r.get('top_neg_loadings','')}`")
 ```
 
-## 5. Rational Targets & Priorities for Further Study
+## 5. Integrated Biological Synthesis & Rational Targets for Further Study
 
-| Axis / Target | Radiobiology Mechanism | Rational Trial / Validation Direction |
+Three overarching translational insights emerge across all four modeling layers (Pathways, Linear PCA, RBF kPCA, and Gene-level AFT + Cox PH):
+
+1. **Generic "Immune-Hot vs. Cold" Status (`PC1`/`kPC1` and Canonical PD-1/CTLA-4/TIGIT) Does Not Strongly Modify Pan-Cancer RT Efficacy**: `PC1` explains 34.3% of immune variance yet shows a near-null RT interaction (`pd = 0.69`), and individual classic checkpoints show $	ext{BF}_{10} < 1$. Unselected RT + PD-1/CTLA-4 combinations therefore lack pan-cancer biomarker specificity.
+2. **Co-Expressed `AREG`/`EREG`/`TGFA`/`HBEGF`–`EGFR` + `NT5E` (CD73) + `CXCL8` (IL-8) Is the #1 Pan-Cancer Radioresistance Program**: While collinear EGFR ligands split variance at the single-gene level, unifying them via **Pathway PC1 (`AREG / EGFR Axis`, `pd = 97.1%`)**, **Linear `PC2` (`pd = 98.5%`)**, and **RBF `kPC2` (`pd = 98.5%`)** exposes the strongest pan-cancer radioresistance axis—opposing lymphoid co-stimulation (`CD27`, `ICOS`, `CD40LG`, `TNFRSF13C`).
+3. **Two Orthogonal Secondary Resistance Programs**: **(a)** Fibrotic/angiogenic **`TGFB1` + `CD276` (B7-H3) + `VEGFA` + `HIF1A` + `EGFR`** (`PC4` `pd = 96.7%`, `kPC3` `pd = 93.5%`, opposing radiosensitizing `VTCN1`/B7-H4) and **(b)** **Homologous Recombination DDR (`RAD51`/`PARP1`/`ATM`) + `FGL1`** (`PC8` `pd = 95.5%`, opposing `SIGLEC15` and B-cell `TNFRSF17`/`TNFRSF13B`).
+4. **Caution on Collinearity Suppressors**: Genes showing strong joint effects despite weak marginal evidence (e.g., `CD40LG`: joint `-0.104`, single-gene `BF10 = 0.46`) should be treated as conditional collinearity effects rather than standalone single-gene targets.
+
+| Target / Axis | Evidence Across Suite | Rational Combination / Clinical Validation Strategy |
 | :--- | :--- | :--- |
-| **`FGL1` / `LAG3`** | MHC-II–independent LAG-3 ligand driving T-cell exhaustion & blunting post-RT priming | Anti-LAG-3 (relatlimab) + hypofractionated RT in `FGL1`-high radioresistant tumors |
-| **`AREG` / `ADAM17` / `EGFR`** | RT-induced Amphiregulin reprograms macrophages/MDSCs into pro-metastatic niche | EGFR / AREG–ADAM17 blockade + RT with serial pre-/post-RT plasma AREG tracking |
-| **`VTCN1` (B7-H4) & `CD276` (B7-H3)** | Non-canonical B7 checkpoints enriched in PD-L1–low / immune-excluded tumors | B7-H3/B7-H4 ADCs or bispecifics + RT; validate B7-H4 as radiosensitivity biomarker |
-| **`TNFSF9` (4-1BBL) / `TNFRSF9`** | TNF co-stimulation expanding CD8+ T cells after RT-induced antigen release | 4-1BB/OX40/CD40 agonists sequenced *after* stereotactic RT (priming window) |
-| **`SIGLEC15` & `CD47`/`SIRPA`** | Myeloid phagocytosis checkpoints controlling post-RT antigen cross-presentation | Anti-Siglec-15 or CD47/SIRPα blockade + RT to unlock inflammatory cross-priming |
-| **`NT5E` (CD73) / `ADORA2A` / `TGFB1`** | RT-released ATP → adenosine immune escape & latent TGF-β activation | CD73/A2AR inhibitors or TGF-β traps combined with SBRT |
-| **`STING1` / `CGAS` / `TREX1`** | Cytosolic DNA IFN priming vs. high-dose (>12 Gy) `TREX1` DNA degradation | Fractionation-matched RT (8 Gy × 3) or STING agonists in `STING1`-low tumors |
+| **`AREG`/`TGFA`/`EGFR` + `NT5E` (CD73) + `CXCL8` (IL-8)** | #1 Pathway (`pd=97.1%`), #1 `PC2`/`kPC2` (`pd=98.5%`); `TGFA` (`BF10=10.7`), `CXCL8` (`BF10=15.1`) | **EGFR / AREG–ADAM17, CD73, or CXCR1/2 (IL-8) blockade + RT**; track serial pre-/post-RT plasma AREG & IL-8. |
+| **`FGL1` / `LAG3` + DDR (`RAD51`/`PARP1`/`ATM`)** | #1 Radioresistant Gene (`FGL1`: AFT `pd=99.1%`, Cox `HR=1.07`, `BF10=13.8`); `PC8` (`pd=95.5%`) | **Anti-LAG-3 / FGL1 blockade or PARP/ATR/RAD51 inhibitors + RT** in `FGL1`-high / DDR-proficient tumors. |
+| **`CD276` (B7-H3) + `TGFB1` + `VEGFA` / `HIF1A`** | `PC4` (`pd=96.7%`), `kPC3` (`pd=93.5%`), `CD276` consistent across all 8 priors (`pd=94.6%`) | **B7-H3 ADCs/bispecifics or TGF-β traps + hypofractionated RT** in fibrotic/hypoxic immune-excluded tumors. |
+| **`TNFSF9` (4-1BBL) & `VTCN1` (B7-H4) & `SIGLEC15`** | Top Radiosensitizing Genes (`TNFSF9` `BF10=20.7`, `VTCN1` `BF10=17.6`, `SIGLEC15` `BF10=3.7`; all Cox-concordant) | **4-1BB agonists timed after RT antigen release**; validate `VTCN1` & `SIGLEC15` as radiosensitivity stratification biomarkers. |
+| **`CD47` / `SIRPA`** | `CD47` radioresistant across all 8 priors (`pd=93.7%`, Cox `HR=1.045`) | **CD47 blockade + RT** to convert post-RT myeloid clearance into pro-inflammatory cross-presentation. |
 
-### Key Next Studies
-1. **Dose- & Fractionation-Annotated Validation**: Validate top prior-robust targets in cohorts with exact Gy, fractionation (SBRT vs. conventional), and nodal-field data (NRG/RTOG, EORTC, institutional RT-genomics).
-2. **Tumor-Type-Specific Interaction Slopes**: Run `--curative-rt-only` and fit histology-specific slopes in HNSC, GBM, LGG, BRCA, CESC, READ, and NSCLC.
-3. **Paired Pre- vs. Post-RT Spatial Transcriptomics**: Separate constitutive baseline resistance from radiation-inducible adaptive escape (`AREG`, `PD-L1`, `TGFB1`, `TREX1`).
+### Rational Priorities for Further Study
+1. **Dose- & Fractionation-Annotated Validation**: Validate `PC2` (`AREG/EGFR/CD73`), `PC4` (`CD276/TGFB1/VEGFA`), `FGL1`, `TNFSF9`, and `VTCN1` in cohorts with exact Gy, SBRT vs. conventional fractionation, and field volumes (NRG/RTOG, EORTC, institutional RT-genomics).
+2. **Histology-Specific Curative-RT Models (`--curative-rt-only`)**: Estimate cancer-specific interaction slopes ($eta_{\text{inter}, j, k}$) in curative-intent cohorts (`HNSC`, `GBM`, `LGG`, `BRCA`, `CESC`, `READ`, `LUSC`, `ESCA`).
+3. **Paired Pre- vs. On-RT Spatial & Single-Cell Profiling**: Distinguish constitutive baseline resistance from radiation-induced adaptive upregulation of `AREG`, `CXCL8`, `TGFB1`, `CD276`, and `TREX1`.

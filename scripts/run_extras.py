@@ -108,7 +108,7 @@ def main():
     ref = per_prior.get("Skeptical N(0, 0.10)", next(iter(per_prior.values())))
     top15 = ref.head(15)["gene"].tolist()[::-1]
     bench = ["AREG", "ADAM17", "FGL1", "VTCN1", "TNFSF9", "SIGLEC15", "CD276", "CD274", "PDCD1", "CTLA4", "TIGIT", "LAG3", "STING1", "TGFB1", "NT5E", "CD47"]
-    chosen = list(dict.fromkeys(ref.head(20)["gene"].tolist() + [g for g in bench if g in genes]))
+    chosen = list(genes)
     pd.DataFrame([
         {"gene": g, "pathway": an.pathway_map.get(g, ""), "prior_regime": pl, **{k: float(d[d["gene"] == g].iloc[0][k]) for k in ["median_logTR", "q025", "q975", "pd", "lfsr"]}}
         for g in chosen for pl, d in per_prior.items() if (d["gene"] == g).any()
