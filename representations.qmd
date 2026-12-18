@@ -2,6 +2,17 @@
 title: "Pathway Axes, Linear PCA & RBF Kernel PCA (with Gene Loadings)"
 ---
 
+::: {.callout-note}
+### Headline Axis Convergence: Independent Rediscovery of the Weichselbaum / Minn IRDS Program
+Across **8,154 TCGA PanCanAtlas patients** (32 solid tumors, PFI endpoint), all three dimensionality-reduction layers independently converged on the **Interferon-Related DNA Damage Resistance Signature (IRDS)** [@weichselbaum2008interferon; @benci2016tumor] while showing weak/null modification for generic "immune-hot vs. cold" infiltration:
+
+* **Pathway #1 — `STING / IFN / CTL [lin]`:** `log-TR = -0.124`, ***pd* = 97.5%** (radioresistant)
+* **Linear PCA #1 — `PC4 [lin]`:** `log-TR = -0.097`, ***pd* = 99.6%** (`+STAT1, CXCL10, IDO1, HLA-A, IFNG` vs. `-CSF1R, ENTPD1, ADORA2A`)
+* **RBF kPCA #1 — `kPC5`:** `log-TR = -0.091`, ***pd* = 98.7%** (`+STAT1, CXCL10, B2M, IDO1, IFNG, RAD51`, Nonlinearity = `0.15`)
+* **Supporting Axes:** `Butyrophilin / TIM [lin]` (`-0.097`, *pd* = 97.3%) & `PC6 [lin/nl]` (*pd* = 97.2% nonlinear, negative pole `HLA-A/B/E + BTN3A1 + B2M`); `kPC6` (`-0.059`, *pd* = 93.9%, `+EREG, AREG, BTN2A1, VEGFA, TGFA`); and nonlinear `kPC9` (`+0.060`, *pd* = 93.4%, Nonlinearity = `0.55`, `+KLRC1/KLRD1/CD244/VSIR` NK axis vs. `-PARP1/CD276/VEGFA/RAD51`).
+* **Key Null Contrast:** Generic "immune-hot vs. cold" (**`PC1`**, 32.6% of variance; **`kPC1`**) remains weak/null for RT modification (*pd* = `74.6%` / `59.2%`).
+:::
+
 ## 1. Ten Mechanistic Radio-Immunobiology Pathway Axes (3-Knot Harrell RCS)
 
 ![10 Mechanistic Pathway Axes × Radiation linear & nonlinear Harrell RCS interaction terms.](results/plot_pathways.png){#fig-pathways}
