@@ -1,17 +1,69 @@
 ---
-title: "Statistical Methodology & Stan Specifications"
+title: "Statistical Methodology & Annotated Stan Programs"
+format:
+  html:
+    code-fold: false
 ---
 
-## 1. Multi-Family Right-Censored AFT Models & Stratified Bayesian Cox PH
+## 1. Unified Survival Modeling Architecture
 
-All models share the exact same TCGA PanCanAtlas curated cohort (`TCGA-CDR-SupplementalTableS1.xlsx`, `clinical_PANCAN_patient_with_followup.tsv`, `merged_sample_quality_annotations.tsv`, and primary-tumor PanCanAtlas RNA-seq), the same 4-knot Harrell RCS on age, the same 17 clinical + Keller (2014) Covariate × Radiation adjustment controls, and exact Bayesian marginalization over missing stages:
+All models share the identical curated TCGA PanCanAtlas cohort, 4-knot Harrell Restricted Cubic Spline (RCS) on age, 17 clinical + Keller (2014) Covariate × Radiation adjustment controls, centered monotonic ordinal stage with exact Bayesian missing-stage marginalization, and within-cancer standardized gene expression:
 
-* **Parametric AFT Families** (`Log-Normal`, `Weibull`, `Log-Logistic`): Model $y_n = \log(T_n)$ directly so $\exp(\beta) = \text{Time Ratio (TR)}$ ($\text{TR} > 1$ = prolonged survival/PFI).
-* **Stratified Piecewise-Exponential Bayesian Cox PH**: Models cancer-type-stratified smooth baseline hazards $h_{0, j}(t)$ across $B = 8$ event-time quantile intervals with a random-walk smoothness prior and cancer-specific shape deviations:
-  $$\log p_Y(y_n, e_n \mid \eta_n, \boldsymbol{\lambda}_{j[n]}) = e_n\big(\log h_{0, j[n]}(e^{y_n}) + \eta_n + y_n\big) - H_{0, j[n]}(e^{y_n})\exp(\eta_n).$$
-  Including the exact log-time Jacobian ($+y_n$ for uncensored events) places the Cox PH pointwise `log_lik` on the **identical scale** as all three AFT families for valid PSIS-LOO comparison via `az.compare`. Here $\exp(\beta) = \text{Hazard Ratio (HR)}$ ($\text{HR} < 1$ = radiosensitizing).
+* **Multi-Family Right-Censored AFT (`stan/pan_cancer_aft.stan`):** Models $y_n = \log(T_n)$ directly across **Log-Normal**, **Weibull**, and **Log-Logistic** families so $\exp(\beta) = \text{Time Ratio (TR)}$ ($\text{TR} > 1$ = prolonged PFI).
+* **Cancer-Stratified Piecewise-Exponential Bayesian Cox PH (`stan/pan_cancer_cox_ph.stan`):** Models cancer-type-stratified smooth baseline hazards $h_{0,j}(t)$ across $B = 8$ event-time quantile intervals with a random-walk smoothness prior and cancer-specific shape deviations. Adding the exact log-time Jacobian ($+y_n$ for uncensored events) places Cox PH `log_lik` on the **identical scale** as all three AFT families for valid PSIS-LOO comparison via `az.compare`. Here $\exp(\beta) = \text{Hazard Ratio (HR)}$ ($\text{HR} < 1$ = radiosensitizing).
 
-## 2. Exact Stan Programs
+---
+
+## 2. Line-by-Line Annotated Walkthrough of the Stratified Bayesian Cox PH Stan Model
+
+### Block 1: `functions` — Exact Inverse-CDF Piecewise-Exponential RNG
+
+| Code Line | Mathematical & Computational Explanation |
+| :--- | :--- |
+| `real cox_rng(real eta, row_vector lam, vector cutpoints, vector widths, int B)` | Exact posterior predictive event-time generator for a piecewise-constant hazard; returns simulated $\log(T_{\text{years}})$. |
+| `real U = exponential_rng(1.0) * exp(-eta);` | Draws unit-exponential cumulative hazard target $E \sim \text{Exp}(1)$ and divides by the hazard ratio $e^\eta$, ensuring $P(T > t) = \exp(-H_0(t)e^\eta) = S(t)$. |
+| `for (b in 1:(B - 1))` | Walks sequentially through the first $B - 1$ finite time intervals $[s_{b-1}, s_b)$. |
+| `real cap = lam[b] * widths[b];` | Computes cumulative baseline hazard capacity $\Delta H_{0,b} = \lambda_b (s_b - s_{b-1})$ available in interval $b$. |
+| `if (U <= cap) return log(fmax(cutpoints[b] + U / lam[b], 1e-4));` | If the cumulative-hazard target falls inside interval $b$, inverts the linear cumulative hazard to recover exact time $T$ and returns $\log(T)$ (floored at $10^{-4}$ yrs). |
+| `U -= cap;` | Subtracts interval $b$'s cumulative hazard capacity and advances to interval $b + 1$. |
+| `return log(fmax(cutpoints[B] + U / lam[B], 1e-4));` | If not exhausted in the first $B - 1$ intervals, places the event in the open-ended final interval $[s_{B-1}, \infty)$. |
+
+### Block 2: `data` & `transformed data` — Inputs & Precomputed Matrices
+
+| Block / Variables | Role |
+| :--- | :--- |
+| `inter_prior` (`1..4`) | Selects interaction prior: `1` = Hierarchical Ridge, `2` = True Cauchy Regularized Horseshoe, `3` = Hierarchical Student-$t_4$, `4` = Direct Skeptical $\mathcal{N}(0, s^2)$. |
+| `B`, `cutpoints`, `widths`, `interval_idx`, `exposure[N, B]` | Exact piecewise hazard grid: `exposure[n, b]` equals exact years patient $n$ remained at risk inside interval $b$ ($\sum_b \text{exposure}_{n,b} = T_n$). |
+| `X_feat[N, M]`, `prior_scale_mult[M]`, `X_feat_rad` | Within-cancer standardized genomic matrix, differential multiplier (`1.0` linear, `0.5` nonlinear Harrell RCS bends), and precomputed `diag_pre_multiply(radiation, X_feat)` for fast BLAS multiplication. |
+| `X_age[N, P_age]`, `X_cov[N, P_cov]`, `cov_prior_sd` | Orthogonalized 4-knot Harrell Age RCS basis + 17 clinical & Keller (2014) Covariate × RT control columns. |
+| `stage_cat`, `stage`, `staged_cancer_map`, `stage_counts` | Three-way stage coding (`0` non-staged cancer, `1` observed Stage I–IV, `2` missing stage in staged cancer) + observed multinomial sufficient statistics per staged cancer. |
+| `idx_det_obs`, `idx_det_cens`, `idx_latent` | Partitioned index sets enabling fully vectorized likelihoods for deterministic-stage observed & censored patients, and exact marginalization for missing-stage patients. |
+| `inv_sqrt_M`, `inv_sqrt_N_eff`, `p0_ratio` | $1/\sqrt{M}$ R2D2-style variance normalization (keeps initial linear-predictor variance $O(1)$ regardless of $M$) and Piironen–Vehtari Horseshoe global-scale constants. |
+
+### Block 3: `parameters` & `transformed parameters` — Non-Centered Geometry & Priors
+
+| Parameters / Transforms | Statistical Purpose |
+| :--- | :--- |
+| `mu_log_h0`, `tau_rw`, `z_rw`, `global_log_h0[1..B]` | Non-centered random-walk baseline log-hazard curve across intervals $1 \dots B$ (`global_log_h0[b] = global_log_h0[b-1] + tau_rw * z_rw[b-1]`). |
+| `tau_h0_shape`, `z_h0_shape[J, B]`, `lambda = exp(log_lambda)` | Allows each TCGA cancer type $j$ to have its own baseline hazard shape across time (relaxing proportional hazards *across* tumor types). |
+| `mu_rad`, `tau_cancer`, `L_cancer`, `z_cancer` $\rightarrow$ `alpha_j`, `beta_rad_j` | Non-centered bivariate hierarchical cancer intercepts & cancer-specific RT slopes with an identifiable $2\times 2$ Cholesky correlation matrix `L_cancer`. |
+| `delta_stage` $\rightarrow$ `stage_pos[1..5]` | Centered monotonic ordinal stage score (`0` for non-staged, `-0.5` for Stage I up to `+0.5` for Stage IV) so Stage IV vs. Stage I shift equals exactly `beta_stage + beta_stage_rad * radiation`. |
+| `beta_feat`, `beta_inter` | Differentially penalized main effects and 4 selectable interaction shrinkage priors (Ridge, Cauchy Horseshoe, Student-$t_4$, or direct Skeptical $\mathcal{N}(0, s^2)$). |
+
+### Block 4: `model` & `generated quantities` — Likelihood, Jacobian & Diagnostics
+
+| Expression | Meaning |
+| :--- | :--- |
+| `H0_n = rows_dot_product(exposure, lambda[cancer_idx]);` | Vectorized cumulative baseline hazard $H_{0,j[n]}(T_n) = \sum_{b=1}^B \text{exposure}_{n,b}\lambda_{j[n],b}$. |
+| `log_h0_n + eta_det - H0_n .* exp(eta_det) + y` | Exact uncensored Cox PH log-likelihood transformed onto the $y = \log(T)$ scale via the Jacobian $+y_n = \log|dT_n/dy_n|$ (enabling exact PSIS-LOO comparison with AFT models). |
+| `-H0_n .* exp(eta_det)` | Exact right-censored log-survival contribution $\log S(T_n)$. |
+| `target += log_sum_exp(lp_s);` | Exact Bayesian marginalization over missing stages $s \in \{1, 2, 3, 4\}$ weighted by cancer-specific stage probabilities $\pi_{j,s}$. |
+| `kappa_inter`, `m_eff_inter` | Piironen–Vehtari shrinkage factor per feature ($0 =$ no shrinkage, $1 =$ complete shrinkage) and effective number of nonzero interactions $\sum_m (1 - \kappa_m)$. |
+| `log_lik`, `mu_pred`, `y_rep` | Exact pointwise log-likelihood (PSIS-LOO), negated log-hazard score (Harrell's C-index), and piecewise-exponential posterior predictive log-times (Kaplan–Meier PPC). |
+
+---
+
+## 3. Complete Line-by-Line Commented Stan Source Code
 
 ::: {.panel-tabset}
 
@@ -20,7 +72,7 @@ All models share the exact same TCGA PanCanAtlas curated cohort (`TCGA-CDR-Suppl
 ```{python}
 #| output: asis
 from pathlib import Path
-print('```{.stan filename="stan/pan_cancer_cox_ph.stan"}')
+print("```stan")
 print(Path("stan/pan_cancer_cox_ph.stan").read_text())
 print("```")
 ```
@@ -30,7 +82,7 @@ print("```")
 ```{python}
 #| output: asis
 from pathlib import Path
-print('```{.stan filename="stan/pan_cancer_aft.stan"}')
+print("```stan")
 print(Path("stan/pan_cancer_aft.stan").read_text())
 print("```")
 ```

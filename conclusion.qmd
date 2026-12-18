@@ -1,0 +1,189 @@
+---
+title: "Clinical Conclusion: Plain-Language Summary & Complete Effects Table"
+subtitle: "What Every Clinical Main Effect, Pathway Axis, and Immune Gene Means for Radiotherapy"
+---
+
+::: {.callout-tip}
+### How to Read These Numbers (Clinician's Guide)
+* **Time Ratio (TR)** from our top-performing **Log-Normal AFT** survival model:
+  * **TR > 1.00** (e.g., `1.20` = **+20% longer progression-free time**) means **better PFI / radiosensitization**.
+  * **TR < 1.00** (e.g., `0.85` = **−15% shorter progression-free time**) means **worse PFI / radioresistance**.
+* **Cox Hazard Ratio (HR)** moves in the opposite direction: **HR < 1.00** = radiosensitizing (lower progression hazard); **HR > 1.00** = radioresistant (higher progression hazard).
+* **Probability of Direction ($pd$):** Direct Bayesian probability that the true effect is in the observed direction (e.g., `98.5%` = 98.5% chance the factor truly shifts RT outcomes in that direction).
+* **Bayes Factor (BF<sub>10</sub>):** **> 3** supports a real RT interaction (**> 10** = strong evidence); **< 1** actively supports **no pan-cancer RT interaction**.
+:::
+
+## 1. Key Clinical Takeaways
+
+```{python}
+#| output: asis
+import json
+from pathlib import Path
+
+meta = json.loads(Path("results/run_metadata.json").read_text())
+diag = json.loads(Path("results/diagnostics_report.json").read_text())
+ep = meta.get("endpoint", "PFI")
+
+print(f"1. **Standard Radiotherapy Clinical Biology Holds Across {meta['n_patients']:,} TCGA Patients ({meta['n_cancer_types']} Solid Tumors):** Adjuvant radiotherapy substantially offsets recurrence risk in patients with **R1/R2 positive surgical margins**, **high-grade tumors**, and **concurrent systemic therapy (ChemoRT)**—validating our clinical adjustment framework (Harrell's C-index = **{diag['c_index_overall']:.3f}**).")
+print(f"2. **Generic 'Immune-Hot vs. Cold' Status (`PC1` & Classic PD-1 / CTLA-4 / TIGIT) Does Not Strongly Modify Pan-Cancer RT {ep}:** Classic T-cell checkpoints show Bayesian evidence favoring the null (BF<sub>10</sub> < 1), helping explain why unselected pan-cancer RT + anti-PD-1 trials frequently disappoint.")
+print("3. **Three Specific, Druggable Radioresistance Programs Stand Out Across Pathways, PCA, kPCA & Individual Genes:**")
+print("   * **Amphiregulin (`AREG`) / `TGFA` / `EGFR` + `NT5E` (CD73) + `CXCL8` (IL-8):** #1 pan-cancer radioresistance program (`AREG/EGFR Pathway` *pd* = 97.1%; `PC2` & `kPC2` *pd* = 98.5%), opposing lymphoid co-stimulation (`CD27`, `ICOS`, `CD40LG`).")
+print("   * **Fibrotic / Angiogenic `CD276` (B7-H3) + `TGFB1` + `VEGFA` + `HIF1A`:** #2 unsupervised radioresistance axis (`PC4` *pd* = 96.7%; `kPC3` *pd* = 93.5%).")
+print("   * **Homologous Recombination DDR (`RAD51`/`PARP1`/`ATM`) + `FGL1` (LAG-3 Ligand):** `FGL1` is the #1 individual radioresistant gene in both AFT (*pd* = 99.1%, BF<sub>10</sub> = 13.8) and Stratified Cox PH (HR = 1.07, *pd* = 98.9%), co-loading with `RAD51`/`PARP1`/`ATM` on `PC8` (*pd* = 95.5%).")
+print("4. **Top Radiosensitizing Biomarkers:** **`TNFSF9` (4-1BBL)** (*pd* = 98.5%, BF<sub>10</sub> = 20.7), **`VTCN1` (B7-H4)** (*pd* = 97.7%, BF<sub>10</sub> = 17.6), and **`SIGLEC15`** (*pd* = 96.8%) consistently associate with prolonged PFI after RT across both AFT and Stratified Cox PH.")
+```
+
+---
+
+## 2. Master Table A: All Clinical Main Effects & Clinical × Radiation Interactions
+
+```{python}
+#| output: asis
+import numpy as np
+import pandas as pd
+
+g = pd.read_csv("results/summary_global.csv", index_col=0)
+
+label_map = {
+    "mu_rad": ("Radiation Therapy (Pan-Cancer Average)", "Main Effect"),
+    "beta_stage": ("Tumor Stage: Stage IV vs. Stage I", "Main Effect"),
+    "beta_stage_rad": ("Tumor Stage × Radiation Therapy", "RT Interaction"),
+    "beta_age[0]": ("Age at Diagnosis (+1 SD, Linear RCS)", "Main Effect"),
+    "beta_age[1]": ("Age at Diagnosis (Nonlinear Bend 1)", "Main Effect"),
+    "beta_age[2]": ("Age at Diagnosis (Nonlinear Bend 2)", "Main Effect"),
+}
+
+rows = []
+for idx, r in g.iterrows():
+    sidx = str(idx)
+    if sidx in label_map:
+        name, kind = label_map[sidx]
+    elif sidx.startswith("cov: "):
+        raw = sidx.replace("cov: ", "")
+        kind = "RT Interaction" if "×" in raw else "Main Effect"
+        name = raw
+    else:
+        continue
+    tr = float(np.exp(r["mean"]))
+    tr_lo = float(np.exp(r["ci_2.5%"]))
+    tr_hi = float(np.exp(r["ci_97.5%"]))
+    pct = (tr - 1.0) * 100.0
+    if tr_lo > 1.0:
+        interp = f"Longer PFI (+{pct:.0f}% time; 95% CrI > 1)"
+    elif tr_hi < 1.0:
+        interp = f"Shorter PFI ({pct:.0f}% time; 95% CrI < 1)"
+    else:
+        interp = f"Uncertain / modest ({pct:+.0f}%)"
+    rows.append({
+        "Type": kind,
+        "Clinical Factor": name,
+        "Log-TR": round(float(r["mean"]), 3),
+        "Time Ratio": round(tr, 2),
+        "95% CrI (TR)": f"[{tr_lo:.2f}, {tr_hi:.2f}]",
+        "% Change in PFI Time": f"{pct:+.1f}%",
+        "Clinical Takeaway": interp,
+    })
+
+df_clin = pd.DataFrame(rows).sort_values(["Type", "Log-TR"], ascending=[True, True])
+print(df_clin.to_markdown(index=False))
+```
+
+---
+
+## 3. Master Table B: Pathway Axes & Unsupervised Microenvironment Axes (`× Radiation`)
+
+```{python}
+#| output: asis
+from pathlib import Path
+import pandas as pd
+
+axis_rows = []
+if Path("results/summary_pathways_rcs.csv").exists():
+    pw = pd.read_csv("results/summary_pathways_rcs.csv")
+    for _, r in pw[pw["feature"].str.endswith("[lin]")].head(10).iterrows():
+        tr, lo, hi = float(r["time_ratio_median"]), float(r["time_ratio_q025"]), float(r["time_ratio_q975"])
+        direction = "Radiosensitizing" if r["median_logTR"] > 0 else "Radioresistant"
+        axis_rows.append({
+            "Layer": "Pathway PC1",
+            "Axis": r["feature"].replace(" [lin]", ""),
+            "Time Ratio (+1 SD)": round(tr, 3),
+            "95% CrI (TR)": f"[{lo:.2f}, {hi:.2f}]",
+            "Prob. of Direction (pd)": f"{r['pd']*100:.1f}%",
+            "Clinical Reading": f"{direction} ({(tr-1)*100:+.1f}% PFI time/SD)",
+        })
+
+if Path("results/summary_pca_rcs.csv").exists():
+    pca = pd.read_csv("results/summary_pca_rcs.csv")
+    for _, r in pca[pca["feature"].str.endswith("[lin]")].head(5).iterrows():
+        tr, lo, hi = float(r["time_ratio_median"]), float(r["time_ratio_q025"]), float(r["time_ratio_q975"])
+        direction = "Radiosensitizing" if r["median_logTR"] > 0 else "Radioresistant"
+        axis_rows.append({
+            "Layer": "Linear PCA",
+            "Axis": r["feature"].replace(" [lin]", ""),
+            "Time Ratio (+1 SD)": round(tr, 3),
+            "95% CrI (TR)": f"[{lo:.2f}, {hi:.2f}]",
+            "Prob. of Direction (pd)": f"{r['pd']*100:.1f}%",
+            "Clinical Reading": f"{direction} ({(tr-1)*100:+.1f}% PFI time/SD)",
+        })
+
+if Path("results/summary_kpca_rbf.csv").exists():
+    kp = pd.read_csv("results/summary_kpca_rbf.csv")
+    for _, r in kp.head(5).iterrows():
+        tr, lo, hi = float(r["time_ratio_median"]), float(r["time_ratio_q025"]), float(r["time_ratio_q975"])
+        direction = "Radiosensitizing" if r["median_logTR"] > 0 else "Radioresistant"
+        axis_rows.append({
+            "Layer": "RBF Kernel PCA",
+            "Axis": f"{r['feature']} (NL={r.get('nonlinearity_index', float('nan')):.2f})",
+            "Time Ratio (+1 SD)": round(tr, 3),
+            "95% CrI (TR)": f"[{lo:.2f}, {hi:.2f}]",
+            "Prob. of Direction (pd)": f"{r['pd']*100:.1f}%",
+            "Clinical Reading": f"{direction} ({(tr-1)*100:+.1f}% PFI time/SD)",
+        })
+
+print(pd.DataFrame(axis_rows).to_markdown(index=False))
+```
+
+---
+
+## 4. Master Table C: All Genes — Baseline Prognostic Main Effects & Radiation Interactions
+
+Every gene below shows **(1)** its **Baseline Prognostic Main Effect TR** (without RT) and **(2)** its **Radiation Interaction Effect** (both Log-Normal AFT Time Ratio and Stratified Bayesian Cox PH Hazard Ratio), sorted from strongest to weakest RT-interaction evidence:
+
+```{python}
+#| output: asis
+from pathlib import Path
+import numpy as np
+import pandas as pd
+
+inter = pd.read_csv("results/summary_interactions.csv")
+single = pd.read_csv("results/single_gene_screen.csv")[["gene", "single_main_logTR", "single_bf10"]]
+m = inter.merge(single, on="gene", how="left")
+
+if Path("results/summary_cox_ph_genes.csv").exists():
+    cdf = pd.read_csv("results/summary_cox_ph_genes.csv")[["gene", "hazard_ratio_median", "hazard_ratio_q025", "hazard_ratio_q975"]]
+    m = m.merge(cdf, on="gene", how="left")
+
+def _clinical_verdict(r):
+    pd_v = r["pd"]
+    bf = r.get("single_bf10", 1.0)
+    if pd_v >= 0.95:
+        return "Radiosensitizing (High Conf.)" if r["median_logTR"] > 0 else "Radioresistant (High Conf.)"
+    if pd_v >= 0.90:
+        return "Likely Radiosensitizing" if r["median_logTR"] > 0 else "Likely Radioresistant"
+    if pd.notna(bf) and bf < 1.0:
+        return "Evidence for No RT Interaction"
+    return "Uncertain / Weak Signal"
+
+out = pd.DataFrame({
+    "Gene": m["gene"],
+    "Pathway": m["pathway"],
+    "Main Effect TR (Baseline)": np.exp(m["single_main_logTR"]).round(2),
+    "RT Interaction TR": m["time_ratio_median"].round(3),
+    "RT Interaction 95% CrI (TR)": [f"[{a:.2f}, {b:.2f}]" for a, b in zip(m["time_ratio_q025"], m["time_ratio_q975"])],
+    "Cox PH RT HR": m["hazard_ratio_median"].round(3) if "hazard_ratio_median" in m else np.nan,
+    "pd": (m["pd"] * 100).round(1).astype(str) + "%",
+    "BF10": m["single_bf10"].round(2),
+    "Clinical Interpretation": m.apply(_clinical_verdict, axis=1),
+})
+print(out.to_markdown(index=False))
+```

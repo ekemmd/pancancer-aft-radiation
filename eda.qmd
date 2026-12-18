@@ -1,8 +1,8 @@
 ---
-title: "Cohort Construction & Exploratory Survival"
+title: "Cohort Construction, Variables & 126-Gene Compendium"
 ---
 
-## Cohort Construction (STROBE Attrition)
+## 1. Cohort Construction (STROBE Attrition)
 
 ```{python}
 #| output: asis
@@ -10,9 +10,47 @@ import pandas as pd
 print(pd.read_csv("results/cohort_attrition.csv").to_markdown(index=False))
 ```
 
-## Table One (Stratified by Radiation Therapy; Standardized Mean Differences)
+## 2. Clinical Variables & Covariates Data Dictionary
 
-Covariate balance across radiation groups is summarized via **Standardized Mean Differences (SMD)** rather than frequentist hypothesis tests.
+All clinical outcomes and baseline covariates are anchored to the official frozen **TCGA-CDR** (`TCGA-CDR-SupplementalTableS1.xlsx`, Liu et al., *Cell* 2018), supplemented strictly for treatment, margin, and neoadjuvant fields from **`clinical_PANCAN_patient_with_followup.tsv`** and filtered against **`merged_sample_quality_annotations.tsv`** (`Do_not_use == True` removed).
+
+| Variable / Model Term | Source File | Coding / Reference Level | Role in Model |
+| :--- | :--- | :--- | :--- |
+| **Endpoint (`PFI` / `PFI.time`)** | `TCGA-CDR` | Exact $\log(\text{PFI.time} / 365.25)$ years; `1` = progression/recurrence/cancer death, `0` = right-censored; `>30`-day landmark | Primary survival outcome (excludes `LAML` per TCGA-CDR Table 3) |
+| **Radiation Therapy (`radiation`)** | `clinical_PANCAN_followup` | Binary `YES` (`1`) vs. `NO` (`0`); undocumented cases excluded | Primary treatment exposure & interaction partner |
+| **TCGA Cancer Type (`type`)** | `TCGA-CDR` | 32 solid tumor histologies (`N >= 20`, `>= 5` events) | Bivariate hierarchical intercepts ($\alpha_j$), RT slopes ($\beta_{\mathrm{rad},j}$), & scales ($\sigma_j$ / stratified $h_{0,j}(t)$) |
+| **Age at Diagnosis (`age_raw`)** | `TCGA-CDR` | 4-knot orthogonalized Harrell RCS (knots at 5th, 35th, 65th, 95th pcts); rare NAs imputed with within-cancer median | Nonlinear clinical confounder + **Age × RT** Keller control |
+| **Tumor Stage (`stage`)** | `TCGA-CDR` | AJCC pathologic stage (FIGO `clinical_stage` fallback): Stages I–IV centered monotonic simplex (`[-0.5, +0.5]`); 3-way split for non-staged vs. observed vs. missing | Ordinal confounder + **Stage × RT** Keller control + exact Bayesian marginalization over missing stages ($\pi_j$) |
+| **Biological Sex (`gender`)** | `TCGA-CDR` | Binary `MALE` (`1`) vs. `FEMALE` (`0`, reference) | Clinical confounder + **Male × RT** Keller control |
+| **Systemic Therapy (`pharma_therapy`)** | `clinical_PANCAN_followup` | `YES` vs. `NO` (reference) + `UNKNOWN` indicator (chemo/targeted/hormonal/immuno) | Treatment confounder + **Systemic Tx × RT (ChemoRT)** Keller control |
+| **Histologic Grade (`histological_grade`)** | `TCGA-CDR` | `High (G3/G4)` vs. `Low/Int (G1/G2)` (reference) + `NA/Unknown` indicator | Prognostic confounder + **High Grade × RT** Keller control |
+| **Surgical Margins / Residual Tumor** | `clinical_PANCAN_followup` | `Positive (R1/R2 or Positive/Close)` vs. `Negative (R0)` (reference) + `NA/Unknown` | Surgical risk confounder + **Positive Margin × RT** Keller control |
+| **Race / Ancestry (`race`)** | `TCGA-CDR` | `Black/AA`, `Asian`, `Other/Unknown` vs. `White` (reference) | Demographic / socioeconomic confounder |
+| **Diagnosis Year (`initial_pathologic_dx_year`)** | `TCGA-CDR` | Standardized z-score (`dx_year_z`) | Era / RT technology drift control + **Diagnosis Year × RT** |
+| **Neoadjuvant Therapy (`history_of_neoadjuvant_treatment`)** | `clinical_PANCAN_followup` | Patients with `Yes` excluded prior to modeling | Guarantees RNA-seq biopsy reflects true pre-treatment baseline |
+
+## 3. Complete Radio-Immunobiology Gene Compendium (10 Mechanistic Pathways)
+
+Expression values come from batch-corrected PanCanAtlas primary-tumor RNA-seq (`EB++AdjustPANCAN_IlluminaHiSeq_RNASeqV2`, QC-filtered to `-01`/`-03`/`-06`, excluding `-11` normal tissue) and are **standardized within each cancer type** (winsorized at $\pm 5$ SD) so every interaction captures pure within-histology radiation modification.
+
+```{python}
+#| output: asis
+import pandas as pd
+
+inter = pd.read_csv("results/summary_interactions.csv")
+grp = (
+    inter.groupby("pathway")["gene"]
+    .agg(n_genes="count", genes=lambda s: ", ".join(sorted(s)))
+    .reset_index()
+    .sort_values("n_genes", ascending=False)
+)
+print(f"**Total matched QC-passing genes included in all models: {len(inter)} across {len(grp)} pathways.**\n")
+print(grp.rename(columns={"pathway": "Mechanistic Pathway", "n_genes": "Genes (n)", "genes": "Included HUGO Gene Symbols"}).to_markdown(index=False))
+```
+
+## 4. Table One (Stratified by Radiation Therapy; Standardized Mean Differences)
+
+Covariate balance across radiation groups is summarized via **Standardized Mean Differences (SMD)** rather than frequentist p-values.
 
 ```{python}
 #| output: asis
@@ -21,6 +59,6 @@ t1 = pd.read_csv("results/table_one.csv").fillna("")
 print(t1.to_markdown(index=False))
 ```
 
-## Descriptive Unadjusted Kaplan–Meier Survival Curves
+## 5. Descriptive Unadjusted Kaplan–Meier Survival Curves
 
 ![Descriptive Pan-Cancer Kaplan–Meier curves stratified by documented radiation status (95% confidence bands; formal inference is performed via the covariate-adjusted Bayesian models).](results/eda_kaplan_meier.png){#fig-km}
