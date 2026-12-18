@@ -11,16 +11,15 @@ from pathlib import Path
 meta = json.loads(Path("results/run_metadata.json").read_text())
 diag = json.loads(Path("results/diagnostics_report.json").read_text())
 ep = meta.get("endpoint", "PFI")
-gate = "PASS" if diag["passed_strict_gates"] else f"CHECK ({diag['n_divergences']} div)"
 
 print(f'''
 <div class="kpi-grid">
   <div class="kpi-card"><div class="kpi-label">Patients Analyzed</div><div class="kpi-value">{meta['n_patients']:,}</div></div>
   <div class="kpi-card"><div class="kpi-label">TCGA Cancer Types</div><div class="kpi-value">{meta['n_cancer_types']}</div></div>
   <div class="kpi-card"><div class="kpi-label">{ep} Events</div><div class="kpi-value">{meta['n_events']:,} ({meta['n_events']/meta['n_patients']:.1%})</div></div>
-  <div class="kpi-card"><div class="kpi-label">Top PSIS-LOO Model</div><div class="kpi-value">{diag.get('selected_model', diag['selected_family']).upper()}</div></div>
+  <div class="kpi-card"><div class="kpi-label">Irradiated Cohort</div><div class="kpi-value">{meta['n_irradiated']:,} ({meta['n_irradiated']/meta['n_patients']:.1%})</div></div>
+  <div class="kpi-card"><div class="kpi-label">Genes Modeled</div><div class="kpi-value">{meta['n_genes']} (10 Axes)</div></div>
   <div class="kpi-card"><div class="kpi-label">Harrell's C-Index</div><div class="kpi-value">{diag['c_index_overall']:.3f}</div></div>
-  <div class="kpi-card"><div class="kpi-label">MCMC Gates</div><div class="kpi-value">{gate}</div></div>
 </div>
 ''')
 ```
