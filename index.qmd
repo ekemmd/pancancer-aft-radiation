@@ -11,7 +11,7 @@ from pathlib import Path
 meta = json.loads(Path("results/run_metadata.json").read_text())
 diag = json.loads(Path("results/diagnostics_report.json").read_text())
 ep = meta.get("endpoint", "PFI")
-gate = "PASS" if diag["passed_strict_gates"] else "CHECK"
+gate = "PASS" if diag["passed_strict_gates"] else f"CHECK ({diag['n_divergences']} div)"
 
 print(f'''
 <div class="kpi-grid">

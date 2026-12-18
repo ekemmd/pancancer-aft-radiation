@@ -1,21 +1,19 @@
 ---
-title: "Pathway Axes, Linear PCA & RBF Kernel PCA Representations"
+title: "Pathway Axes, Linear PCA & RBF Kernel PCA (with Gene Loadings)"
 ---
 
-All five immune-checkpoint representations (`genes_ridge`, `genes_horseshoe`, `pathways_rcs`, `pca_rcs`, `kpca_rbf`) were fit on the exact same cohort and covariates and benchmarked out-of-sample via **PSIS-LOO** (see **Diagnostics & LOO**).
+## 1. Ten Mechanistic Radio-Immunobiology Pathway Axes (3-Knot Harrell RCS)
 
-## 1. Seven Mechanistic Immune Checkpoint Pathway Axes (3-Knot Harrell RCS)
+![10 Mechanistic Pathway Axes × Radiation linear & nonlinear Harrell RCS interaction terms.](results/plot_pathways.png){#fig-pathways}
 
-![7 Mechanistic Immune Checkpoint Pathway Axes × Radiation linear & nonlinear Harrell RCS interaction terms.](results/plot_pathways.png){#fig-pathways}
-
-![Nonlinear Harrell 3-knot RCS response curves across the 7 canonical immune checkpoint pathway axes.](results/plot_pathway_splines.png){#fig-pw-splines}
+![Nonlinear Harrell 3-knot RCS response curves across all 10 mechanistic radio-immunobiology pathways.](results/plot_pathway_splines.png){#fig-pw-splines}
 
 ```{python}
 #| output: asis
 import pandas as pd
 from pathlib import Path
 if Path("results/pathway_definitions.csv").exists():
-    print("### Pathway PC1 Definitions & Top Contributing Checkpoints\n")
+    print("### Pathway PC1 Definitions & Top Loading Genes\n")
     print(pd.read_csv("results/pathway_definitions.csv").to_markdown(index=False))
 if Path("results/summary_pathways_rcs.csv").exists():
     print("\n### Pathway Axis Posterior Interactions\n")
@@ -25,7 +23,7 @@ if Path("results/summary_pathways_rcs.csv").exists():
 
 ## 2. Linear PCA + 3-Knot Harrell RCS (Orthogonal Unsupervised Axes)
 
-![Top 10 Linear Principal Components × Radiation linear & nonlinear interaction terms.](results/plot_pca_effects.png){#fig-pca}
+![Top 10 Linear Principal Components × Radiation linear & nonlinear Harrell RCS interactions.](results/plot_pca_effects.png){#fig-pca}
 
 ```{python}
 #| output: asis
@@ -40,35 +38,21 @@ if Path("results/summary_pca_rcs.csv").exists():
     print(df[["feature", "median_logTR", "q025", "q975", "pd", "lfsr", "mean_shrinkage_kappa", "r_hat"]].round(3).to_markdown(index=False))
 ```
 
-## 3. RBF Kernel PCA (Nonlinear Multi-Gene Co-Expression Manifold)
+## 3. RBF Kernel PCA (`kPCA × Radiation`) & Gene Loadings
 
-![Top 10 RBF Kernel PCA Components × Radiation interaction effects.](results/plot_kpca_effects.png){#fig-kpca}
+![RBF Kernel PCA Components × Radiation posterior interactions (50% & 95% CrI).](results/plot_kpca_effects.png){#fig-kpca}
 
-```{python}
-#| output: asis
-import pandas as pd
-from pathlib import Path
-if Path("results/kpca_gene_correlations.csv").exists():
-    print("### Post-Hoc Biological Annotations (Top Spearman Gene Correlations per kPC)\n")
-    print(pd.read_csv("results/kpca_gene_correlations.csv").to_markdown(index=False))
-if Path("results/summary_kpca_rbf.csv").exists():
-    print("\n### RBF Kernel PCA Posterior Interactions\n")
-    df = pd.read_csv("results/summary_kpca_rbf.csv")
-    print(df[["feature", "median_logTR", "q025", "q975", "pd", "lfsr", "mean_shrinkage_kappa", "r_hat"]].round(3).to_markdown(index=False))
-```
+![Top 12 positively and negatively loaded genes for the top 4 radiation-interacting RBF kPCs.](results/plot_kpca_loadings.png){#fig-kpca-loadings}
 
-### RBF Kernel PCA Gene Loadings & Heatmap
-
-![Top 12 gene loadings for the top 4 radiation-interacting kPCs.](results/plot_kpca_loadings.png)
-
-![Spearman gene-loading heatmap across all 10 RBF kPCs.](results/plot_kpca_heatmap.png)
+![Spearman gene-loading heatmap across all 10 RBF Kernel PCA components (top 30 manifold-driving genes).](results/plot_kpca_heatmap.png){#fig-kpca-heatmap}
 
 ```{python}
 #| output: asis
 import pandas as pd
 from pathlib import Path
 if Path("results/summary_kpca_rbf.csv").exists():
+    print("### Ranked `kPCA × Radiation` Interactions with Gene Loadings & Nonlinearity Index\n")
     df = pd.read_csv("results/summary_kpca_rbf.csv")
-    cols = [c for c in ["feature","median_logTR","q025","q975","pd","lfsr","linear_R2","nonlinearity_index","top_pos_loadings","top_neg_loadings"] if c in df.columns]
+    cols = [c for c in ["feature", "median_logTR", "q025", "q975", "pd", "lfsr", "linear_R2", "nonlinearity_index", "top_pos_loadings", "top_neg_loadings"] if c in df.columns]
     print(df[cols].round(3).to_markdown(index=False))
 ```
